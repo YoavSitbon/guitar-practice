@@ -488,7 +488,7 @@ function refreshSwipePreviews(){
  if(!rebuild&&!swipeActivating)for(const panel of $('swipeRail').children)if(panel.id!=='practiceCard')paintPreview(panel.id,Number(panel.dataset.stageIndex));
  if(rebuild||changed&&!swipeActivating)centerSwipeDeck();
 }
-const SWIPE_GAIN=1.8,ARROW_MS=125,SWIPE_MS=145;
+const SWIPE_GAIN=1.6,ARROW_MS=150,SWIPE_MS=170;
 function dragGeometry(start,dx,origin,last,width){const requested=start-dx*SWIPE_GAIN,lo=Math.max(0,origin-1)*width,hi=Math.min(last,origin+1)*width;return {left:Math.max(lo,Math.min(hi,requested)),edge:origin===0&&requested<0?edgeResistance(-requested,width):origin===last&&requested>last*width?edgeResistance(last*width-requested,width):0};}
 function gestureDestination(g,width,last,cancelled=false){if(cancelled)return g.index;const dx=g.dx,dir=dx<0?1:-1,travel=Math.abs(dx),threshold=Math.max(15,Math.min(32,width*.075)),quick=travel>=10&&travel/Math.max(1,g.ms)>=.22;return Math.max(0,Math.min(last,g.index+(travel>=threshold||quick?dir:0)));}
 function swipeEase(t){return 1-Math.pow(1-Math.max(0,Math.min(1,t)),3);}
@@ -499,7 +499,7 @@ function requestSwipeStage(index,origin=state().idx,arrow=false){
  const w=swipeDistance();if(!w||index<0||index>steps().length||Math.abs(index-origin)>1)return;
  stopSwipeMotion();const deck=$('swipeDeck'),from=deck.scrollLeft,to=index*w,dist=Math.abs(to-from);
  deck.classList.add('swipe-reset');const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
- const duration=reduced?0:arrow?ARROW_MS:Math.min(SWIPE_MS,Math.max(65,SWIPE_MS*dist/w));
+ const duration=reduced?0:arrow?ARROW_MS:Math.min(SWIPE_MS,Math.max(75,SWIPE_MS*dist/w));
  const m={index,origin,from,to,duration,start:performance.now(),frame:0};swipeMotion=m;
  if(!duration||dist<1){finishSwipeMotion(m);return;}
  function frame(now){if(swipeMotion!==m)return;const t=Math.min(1,(now-m.start)/m.duration);deck.scrollLeft=m.from+(m.to-m.from)*swipeEase(t);activateVisibleStage(m.origin);if(t>=1)finishSwipeMotion(m);else m.frame=requestAnimationFrame(frame);}
