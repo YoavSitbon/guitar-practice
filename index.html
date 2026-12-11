@@ -562,7 +562,17 @@ const TAP_WINDOW=9,TAP_RESET_MS=5000,TAP_MIN_INTERVAL_MS=90;
 function newTapSession(){return {times:[],context:null,rate:1,timer:0};}
 function clearTapSession(session){clearTimeout(session.timer);session.timer=0;session.times=[];session.context=null;session.rate=1;}
 function recordTempoTap(session,now,context,rate=1){const previous=session.times.at(-1);if(session.context!==context||session.rate!==rate||previous===undefined||now-previous>=TAP_RESET_MS){clearTapSession(session);session.context=context;session.rate=rate;}else if(now-previous<TAP_MIN_INTERVAL_MS)return null;session.times.push(now);if(session.times.length>TAP_WINDOW)session.times.shift();clearTimeout(session.timer);session.timer=setTimeout(()=>clearTapSession(session),TAP_RESET_MS);return estimateTappedBpm(session.times,rate);}
-function estimateTappedBpm(times,rate=1){if(times.length<3||!Number.isFinite(rate)||rate<=0)return null;const recent=times.slice(-TAP_WINDOW),elapsed=recent.at(-1)-recent[0];if(elapsed<=0)return null;const bpm=60000*(recent.length-1)/elapsed,original=bpm/rate;return Number.isFinite(original)?{bpm:Math.round(bpm*10)/10,original:Math.round(original*10)/10}:null;}
+function estimateTappedBpm(times,rate=1){
+ if(times.length<3||!Number.isFinite(rate)||rate<=0)return null;
+ const recent=times.slice(-TAP_WINDOW),intervals=recent.slice(1).map((t,i)=>t-recent[i]);
+ if(intervals.some(x=>!Number.isFinite(x)||x<=0))return null;
+ // Median is only a reference for rejecting obvious mistakes; BPM uses the arithmetic mean.
+ const sorted=intervals.slice().sort((a,b)=>a-b),mid=Math.floor(sorted.length/2),reference=sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2;
+ const good=intervals.filter(x=>Math.abs(x-reference)<=reference*.25);
+ if(good.length<Math.max(2,Math.ceil(intervals.length*.6)))return null;
+ const mean=good.reduce((sum,x)=>sum+x,0)/good.length,bpm=60000/mean,original=bpm/rate;
+ return Number.isFinite(original)?{bpm:Math.round(bpm*10)/10,original:Math.round(original*10)/10}:null;
+}
 const mainTapSession=newTapSession(),trackTapSession=newTapSession();
 function resetMainTaps(){clearTapSession(mainTapSession);}
 function resetTrackTaps(refresh=true){clearTapSession(trackTapSession);if(refresh)syncTempoInfo();}
