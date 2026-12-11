@@ -1,5 +1,5 @@
-const CACHE='guitar-practice-shell-v7';
-const SHELL=['./','./index.html','./manifest.webmanifest?v=3','./icon-192.png','./icon-512.png','./metronome-worklet.js?v=1','./tempo-worker.js?v=2','./scale-major.svg','./scale-pentatonic.svg'];
+const CACHE='guitar-practice-shell-v8';
+const SHELL=['./','./index.html','./manifest.webmanifest?v=3','./icon-192.png','./icon-512.png','./metronome-worklet.js?v=1','./scale-major.svg','./scale-pentatonic.svg'];
 const ENTRY=new URL('index.html',self.registration.scope).href;
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
