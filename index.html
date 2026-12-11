@@ -305,7 +305,7 @@ trackAudio.addEventListener('play',updateImprovUI);trackAudio.addEventListener('
 
 /* Native scrolling gives the stage deck the phone's own gesture physics and momentum. */
 let swipeIdentity='',swipeReady=false,swipeResetting=false,swipeTouchCount=0,swipeSettleTimer=0,swipeResetFrame=0,swipeMouse=null,swipeSuppressClickUntil=0;
-const scalePositionImages={pent:[],major:[]}; // Supplied reference images will be added here.
+const scalePositionImages={pent:['scale-pentatonic.svg'],major:['scale-major.svg']}; // Supplied reference images will be added here.
 function renderScaleReveal(host,id){const images=scalePositionImages[id]||[];host.innerHTML='<details class="scale-positions"><summary>Reveal scale positions</summary><div class="scale-image-list"></div></details>';const list=host.querySelector('.scale-image-list');if(!images.length){list.textContent='Scale pictures will appear here once added.';return;}for(const src of images){const img=document.createElement('img');img.src=src;img.alt=(id==='pent'?'Pentatonic':'Major')+' scale positions';img.loading='lazy';img.decoding='async';list.append(img);}}
 function previewMarkup(step){
  const s=step||{name:'Session complete!',desc:'Start a new session or revisit any step.'};
