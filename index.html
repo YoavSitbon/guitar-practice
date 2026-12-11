@@ -426,7 +426,7 @@ trackAudio.addEventListener('play',updateImprovUI);trackAudio.addEventListener('
 
 
 /* Native scrolling gives the stage deck the phone's own gesture physics and momentum. */
-let swipeIdentity='',swipeReady=false,swipeResetting=false,swipeTouchCount=0,swipeSettleTimer=0,swipeResetFrame=0,swipeMouse=null,swipeSuppressClickUntil=0,edgeTouch=null,edgeBounceTimer=0;
+let swipeIdentity='',swipeReady=false,swipeResetting=false,swipeTouchCount=0,swipeSettleTimer=0,swipeFastFrame=0,swipeResetFrame=0,swipeMouse=null,swipeSuppressClickUntil=0,edgeTouch=null,edgeBounceTimer=0;
 const scalePositionImages={pent:['scale-pentatonic.svg'],major:['scale-major.svg']}; // Supplied reference images will be added here.
 const scaleExpanded={pent:false,major:false};
 function scaleMarkup(id){const images=scalePositionImages[id]||[];return '<details class="scale-positions" '+(scaleExpanded[id]?'open':'')+'><summary>Reveal scale positions</summary><div class="scale-image-list">'+(images.length?images.map(src=>'<img src="'+esc(src)+'" alt="'+(id==='pent'?'Pentatonic':'Major')+' scale positions" loading="lazy" decoding="async" width="930" height="1410">').join(''):'Scale pictures will appear here once added.')+'</div></details>';}
@@ -440,10 +440,10 @@ function swipeDistance(){return $('swipeDeck').clientWidth;}
 function currentSwipeOffset(){return $('practiceCard').offsetLeft;}
 function maxSwipeOffset(){const deck=$('swipeDeck');return Math.max(0,deck.scrollWidth-deck.clientWidth);}
 function edgePull(dx,animate=false){const panel=$('practiceCard');clearTimeout(edgeBounceTimer);panel.classList.toggle('edge-rebound',animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches);panel.style.setProperty('--edge-pull',dx+'px');if(animate)edgeBounceTimer=setTimeout(()=>panel.classList.remove('edge-rebound'),260);}
-function centerSwipeDeck(){const deck=$('swipeDeck');edgeTouch=null;edgePull(0);if(!swipeDistance())return;swipeResetting=true;clearTimeout(swipeSettleTimer);cancelAnimationFrame(swipeResetFrame);deck.classList.add('swipe-reset');deck.scrollLeft=currentSwipeOffset();swipeResetFrame=requestAnimationFrame(()=>{deck.classList.remove('swipe-reset');swipeResetting=false;});}
+function centerSwipeDeck(){const deck=$('swipeDeck');edgeTouch=null;edgePull(0);if(!swipeDistance())return;swipeResetting=true;clearTimeout(swipeSettleTimer);cancelAnimationFrame(swipeFastFrame);swipeFastFrame=0;cancelAnimationFrame(swipeResetFrame);deck.classList.add('swipe-reset');deck.scrollLeft=currentSwipeOffset();swipeResetFrame=requestAnimationFrame(()=>{deck.classList.remove('swipe-reset');swipeResetting=false;});}
 function refreshSwipePreviews(){const identity=data.mode+':'+state().idx,changed=identity!==swipeIdentity;swipeIdentity=identity;const deck=$('swipeDeck');deck.classList.toggle('at-first-stage',state().idx===0);deck.classList.toggle('at-last-stage',state().idx===steps().length);paintPreview('previousPreview',state().idx-1);paintPreview('nextPreview',state().idx+1);if(changed||!swipeReady){swipeReady=true;$('practiceCard').scrollTop=0;centerSwipeDeck();}}
 function settleSwipe(){if(swipeResetting||swipeTouchCount||swipeMouse||edgeTouch?.locked)return;const deck=$('swipeDeck'),center=currentSwipeOffset(),d=swipeDistance();if(!d)return;const candidates=[{index:state().idx,left:center}];if(state().idx>0)candidates.push({index:state().idx-1,left:$('previousPreview').offsetLeft});if(state().idx<steps().length)candidates.push({index:state().idx+1,left:$('nextPreview').offsetLeft});const closest=candidates.reduce((best,v)=>Math.abs(v.left-deck.scrollLeft)<Math.abs(best.left-deck.scrollLeft)?v:best);if(Math.abs(deck.scrollLeft-closest.left)>3){deck.scrollTo({left:closest.left,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});return;}if(closest.index!==state().idx)goStage(closest.index);}
-function queueSwipeSettle(){clearTimeout(swipeSettleTimer);swipeSettleTimer=setTimeout(settleSwipe,160);}
+function queueSwipeSettle(){clearTimeout(swipeSettleTimer);swipeSettleTimer=setTimeout(settleSwipe,65);if(swipeResetting||swipeTouchCount||swipeMouse||edgeTouch?.locked||swipeFastFrame)return;swipeFastFrame=requestAnimationFrame(()=>{swipeFastFrame=0;if(swipeResetting||swipeTouchCount||swipeMouse||edgeTouch?.locked)return;const deck=$('swipeDeck'),idx=state().idx,nearPrevious=idx>0&&Math.abs(deck.scrollLeft-$('previousPreview').offsetLeft)<=1.5,nearNext=idx<steps().length&&Math.abs(deck.scrollLeft-$('nextPreview').offsetLeft)<=1.5;if(nearPrevious||nearNext){clearTimeout(swipeSettleTimer);settleSwipe();}});}
 function setupSwipeDeck(){const deck=$('swipeDeck');
  deck.addEventListener('scroll',()=>{if(!swipeResetting)queueSwipeSettle();},{passive:true});
  deck.addEventListener('scrollend',()=>{clearTimeout(swipeSettleTimer);settleSwipe();},{passive:true});
@@ -513,5 +513,13 @@ async function detectTrackTempo(song,force=false,file=null){
 setupAudio();setupDeck();
 let lastSave=0;function tick(){if(!running)return;let s=current();if(s&&s.sec!==null&&remaining()===0){while(running&&current()?.sec!=null&&remaining()===0)move(state().idx+1,true,true);return;}renderTimer();if(Date.now()-lastSave>3000){if(s.sec===null)state().elapsed=elapsed();else state().remain=remaining();save();lastSave=Date.now();}}setInterval(tick,200);document.addEventListener('visibilitychange',()=>{if(!document.hidden){tick();requestWake();if(running&&audio?.state==='running'&&alarmEnd!==deadline)scheduleAlarm();if(metro&&audio?.state!=='running')audio?.resume().catch(()=>{});}else if(running){if(current()?.sec===null)state().elapsed=elapsed();else state().remain=remaining();save();}});window.addEventListener('pagehide',()=>{if(running&&current()){if(current().sec===null)state().elapsed=elapsed();else state().remain=remaining();save();}});initStep();save();render();
 
-if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+/* Always check for new deployed code without clearing personal data or interrupting practice. */
+if('serviceWorker' in navigator){
+ let lastUpdateCheck=0;
+ const checkAppUpdate=async()=>{if(!navigator.onLine||Date.now()-lastUpdateCheck<15000)return;lastUpdateCheck=Date.now();try{const registration=await navigator.serviceWorker.getRegistration('./');await registration?.update();}catch(e){}};
+ navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>checkAppUpdate()).catch(()=>{});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkAppUpdate();});
+ window.addEventListener('online',checkAppUpdate);
+ window.addEventListener('pageshow',checkAppUpdate);
+}
 </script></body></html>
